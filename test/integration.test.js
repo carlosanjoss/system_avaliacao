@@ -190,6 +190,14 @@ test('login, CSV, modelos condicionais, contexto, avaliação dupla, conjunta, r
     assert.equal(deletedModel.response.status, 204);
     const missingDeletedModel = await call(`/modelos-avaliacao/${disposableModel.id}`, {}, adminSession.cookie);
     assert.equal(missingDeletedModel.response.status, 404);
+    const unusedModel = await json('/modelos-avaliacao', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome: 'Modelo futuro',
+        descricao: 'Modelo ainda sem CSV vinculado.',
+        campos: [{ chave: 'decisao', rotulo: 'Qual é a decisão?', tipo: 'unica', nomeColuna: 'decisao', obrigatorio: true, opcoes: [{ rotulo: 'Aceitar' }, { rotulo: 'Recusar' }] }]
+      })
+    }, adminSession.cookie);
 
     const customLot = await json('/lotes', {
       method: 'POST',
@@ -229,6 +237,13 @@ test('login, CSV, modelos condicionais, contexto, avaliação dupla, conjunta, r
     assert.deepEqual(typeFieldStatistics.options.filter((option) => option.count).map((option) => option.percent), [0.5, 0.5]);
     assert.equal(groupsField.coverage, 0.5);
     assert.equal(groupsField.options.find((option) => option.value === 'racismo').percent, 1);
+    const customModelStatistics = statistics.models.find((model) => model.id === customModel.id);
+    assert.equal(customModelStatistics.lotsCount, 1);
+    assert.equal(customModelStatistics.results.fields.find((field) => field.key === 'toxico').options.find((option) => option.value === 'sim').percent, 1);
+    const unusedModelStatistics = statistics.models.find((model) => model.id === unusedModel.id);
+    assert.equal(unusedModelStatistics.lotsCount, 0);
+    assert.equal(unusedModelStatistics.completedReviews, 0);
+    assert.equal(unusedModelStatistics.results.fields[0].responseCount, 0);
     assert.deepEqual(
       { total: statistics.overall.legacy.total, hate: statistics.overall.legacy.hate, naoHate: statistics.overall.legacy.naoHate },
       { total: 12, hate: 2, naoHate: 10 }

@@ -67,6 +67,39 @@ function customFields(fields) {
   return root;
 }
 
+function modelCard(model) {
+  const card = el('details', 'panel overflow-hidden');
+  const summary = el('summary', 'cursor-pointer list-none p-5 transition hover:bg-slate-500/[.03]');
+  const top = el('div', 'flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between');
+  const identity = el('div', 'min-w-0');
+  const title = el('div', 'flex flex-wrap items-center gap-2');
+  title.append(el('p', 'text-base font-extrabold', model.name), el('span', `pill ${model.active ? 'bg-teal-400/10 text-teal-500' : 'bg-slate-500/10 text-slate-500'}`, model.active ? 'Ativo' : 'Arquivado'));
+  identity.append(title, el('p', 'mt-1 text-xs leading-5 text-slate-500', `Versão ${model.version} · ${number.format(model.lotsCount)} CSV${model.lotsCount === 1 ? '' : 's'} · ${model.description || 'Sem descrição.'}`));
+  const metrics = el('div', 'grid shrink-0 grid-cols-2 gap-3 sm:grid-cols-3');
+  const miniMetric = (label, value) => {
+    const item = el('div', 'rounded-xl bg-slate-500/[.06] px-3 py-2');
+    item.append(el('p', 'text-[10px] font-bold uppercase tracking-wide text-slate-500', label), el('p', 'mt-1 text-sm font-extrabold', value));
+    return item;
+  };
+  metrics.append(miniMetric('Progresso', formatPercent(model.progress)), miniMetric('Decisões', number.format(model.completedReviews)));
+  if (model.type === 'hate_v1') metrics.append(miniMetric('Hate', formatPercent(model.results.hatePercent)));
+  else metrics.append(miniMetric('Perguntas', number.format(model.results.fields.length)));
+  top.append(identity, metrics);
+  summary.append(top, el('p', 'mt-3 text-[11px] font-bold text-teal-500', 'Clique para ver os resultados deste modelo'));
+  const body = el('div', 'border-t border-slate-200 p-5 dark:border-white/[.07]');
+  if (model.type === 'hate_v1') {
+    if (!model.completedReviews) body.append(emptyState('Modelo ainda sem avaliações', 'Os percentuais aparecerão quando um CSV vinculado a este modelo receber avaliações.'));
+    else {
+      body.append(el('h3', 'mb-4 text-sm font-extrabold', 'Hate e Não Hate'), legacyDistribution(model.results, true));
+      body.append(el('h3', 'mb-1 mt-7 text-sm font-extrabold', 'Multirrótulos do modelo'), el('p', 'mb-4 text-[11px] leading-5 text-slate-500', 'Cada percentual usa como base somente as decisões Hate deste modelo.'), categoryGrid(model.results.categories));
+    }
+  } else {
+    body.append(el('p', 'mb-4 text-[11px] leading-5 text-slate-500', 'Os resultados abaixo combinam todos os CSVs vinculados a esta versão do modelo. Campos condicionais usam como base somente quem recebeu a pergunta.'), customFields(model.results.fields));
+  }
+  card.append(summary, body);
+  return card;
+}
+
 function lotCard(lot) {
   const card = el('details', 'panel overflow-hidden');
   const summary = el('summary', 'cursor-pointer list-none p-5 transition hover:bg-slate-500/[.03]');
@@ -147,6 +180,14 @@ export async function renderStatistics() {
     overall.lastChild.append(legacyDistribution(data.overall.legacy, true));
     overall.append(el('h4', 'mb-4 mt-7 text-sm font-extrabold', 'Multirrótulos gerais'), categoryGrid(data.overall.legacy.categories));
 
+    const modelsHeading = el('div', 'mb-4 mt-7');
+    modelsHeading.append(
+      el('h3', 'text-lg font-extrabold', 'Resultados por modelo de avaliação'),
+      el('p', 'mt-1 text-xs leading-5 text-slate-500', 'Todos os modelos e versões aparecem aqui, inclusive os que ainda não possuem CSV ou avaliações.')
+    );
+    const modelsRoot = el('div', 'space-y-4');
+    data.models.forEach((model) => modelsRoot.append(modelCard(model)));
+
     const lotsHeading = el('div', 'mb-4 mt-7');
     lotsHeading.append(el('h3', 'text-lg font-extrabold', 'Detalhamento por CSV'), el('p', 'mt-1 text-xs text-slate-500', 'Abra um arquivo para consultar todos os percentuais e contagens.'));
     const lotsRoot = el('div', 'space-y-4');
@@ -158,7 +199,15 @@ export async function renderStatistics() {
     };
     filter.addEventListener('change', renderLots);
     renderLots();
-    clear(root).append(heading, summary, overall, lotsHeading, data.lots.length ? lotsRoot : emptyState('Nenhum CSV importado', 'Importe um lote para começar a acompanhar os percentuais.'));
+    clear(root).append(
+      heading,
+      summary,
+      overall,
+      modelsHeading,
+      data.models.length ? modelsRoot : emptyState('Nenhum modelo de avaliação', 'Crie um modelo para acompanhar seus resultados.'),
+      lotsHeading,
+      data.lots.length ? lotsRoot : emptyState('Nenhum CSV importado', 'Importe um lote para começar a acompanhar os percentuais.')
+    );
   } catch (error) {
     clear(root).append(emptyState('Não foi possível carregar as estatísticas', error.message));
   }

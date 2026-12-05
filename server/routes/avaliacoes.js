@@ -130,6 +130,68 @@ avaliacoesRouter.get('/estatisticas', requireAdmin, (req, res) => {
     return { ...base, type: 'custom', results: { fields } };
   });
 
+  const resultModels = db.prepare('SELECT id FROM modelos_avaliacao ORDER BY ativo DESC, nome, versao DESC').all().map(({ id }) => {
+    if (!modelCache.has(id)) modelCache.set(id, getModel(id));
+    const model = modelCache.get(id);
+    const modelLots = resultLots.filter((lot) => lot.model.id === id);
+    const totalItems = modelLots.reduce((sum, lot) => sum + lot.totalItems, 0);
+    const requiredReviews = modelLots.reduce((sum, lot) => sum + lot.requiredReviews, 0);
+    const completedReviews = modelLots.reduce((sum, lot) => sum + lot.completedReviews, 0);
+    const base = {
+      id: model.id,
+      name: model.nome,
+      description: model.descricao,
+      version: model.versao,
+      system: model.sistema,
+      active: model.ativo,
+      used: model.usado,
+      lotsCount: modelLots.length,
+      totalItems,
+      requiredReviews,
+      completedReviews,
+      progress: ratio(completedReviews, requiredReviews)
+    };
+    if (model.sistema === 'hate_v1') {
+      const hate = modelLots.reduce((sum, lot) => sum + lot.results.hate, 0);
+      const naoHate = modelLots.reduce((sum, lot) => sum + lot.results.naoHate, 0);
+      const modelCategories = categories.map((category) => ({
+        id: category.id,
+        label: category.nome,
+        count: modelLots.reduce((sum, lot) => sum + (lot.results.categories.find((item) => item.id === category.id)?.count || 0), 0)
+      }));
+      return { ...base, type: 'hate_v1', results: legacySummary(hate + naoHate, hate, naoHate, modelCategories) };
+    }
+    const fields = model.campos.map((field) => {
+      const lotFields = modelLots.map((lot) => lot.results.fields.find((candidate) => candidate.id === field.id)).filter(Boolean);
+      const responseCount = lotFields.reduce((sum, item) => sum + item.responseCount, 0);
+      if (field.tipo === 'texto') {
+        return {
+          id: field.id,
+          key: field.chave,
+          label: field.rotulo,
+          type: field.tipo,
+          responseCount,
+          coverage: ratio(responseCount, completedReviews),
+          answered: lotFields.reduce((sum, item) => sum + item.answered, 0),
+          options: []
+        };
+      }
+      return {
+        id: field.id,
+        key: field.chave,
+        label: field.rotulo,
+        type: field.tipo,
+        responseCount,
+        coverage: ratio(responseCount, completedReviews),
+        options: field.opcoes.map((option) => {
+          const count = lotFields.reduce((sum, item) => sum + (item.options.find((candidate) => candidate.value === option.valor)?.count || 0), 0);
+          return { value: option.valor, label: option.rotulo, count, percent: ratio(count, responseCount) };
+        })
+      };
+    });
+    return { ...base, type: 'custom', results: { fields } };
+  });
+
   const legacyLots = resultLots.filter((lot) => lot.type === 'hate_v1');
   const overallHate = legacyLots.reduce((sum, lot) => sum + lot.results.hate, 0);
   const overallNaoHate = legacyLots.reduce((sum, lot) => sum + lot.results.naoHate, 0);
@@ -149,6 +211,7 @@ avaliacoesRouter.get('/estatisticas', requireAdmin, (req, res) => {
       progress: ratio(completedReviews, requiredReviews),
       legacy: legacySummary(overallHate + overallNaoHate, overallHate, overallNaoHate, overallCategories)
     },
+    models: resultModels,
     lots: resultLots
   });
 });
