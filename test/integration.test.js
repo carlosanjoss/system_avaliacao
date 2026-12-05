@@ -178,6 +178,19 @@ test('login, CSV, modelos condicionais, contexto, avaliação dupla, conjunta, r
     assert.equal(customModel.versao, 1);
     assert.equal(customModel.campos[2].condicao.campoChave, 'tipo_toxicidade');
 
+    const disposableModel = await json('/modelos-avaliacao', {
+      method: 'POST',
+      body: JSON.stringify({
+        nome: 'Modelo descartável',
+        descricao: 'Criado para validar a exclusão permanente.',
+        campos: [{ chave: 'confirmacao', rotulo: 'Confirmar?', tipo: 'booleano', nomeColuna: 'confirmacao', obrigatorio: true }]
+      })
+    }, adminSession.cookie);
+    const deletedModel = await call(`/modelos-avaliacao/${disposableModel.id}`, { method: 'DELETE' }, adminSession.cookie);
+    assert.equal(deletedModel.response.status, 204);
+    const missingDeletedModel = await call(`/modelos-avaliacao/${disposableModel.id}`, {}, adminSession.cookie);
+    assert.equal(missingDeletedModel.response.status, 404);
+
     const customLot = await json('/lotes', {
       method: 'POST',
       body: JSON.stringify({
@@ -190,6 +203,8 @@ test('login, CSV, modelos condicionais, contexto, avaliação dupla, conjunta, r
         linhas: [{ linhaIndex: 1, conteudo: 'Mensagem contextual', dadosOriginais: { id: 'c1', texto: 'Mensagem contextual', autor: 'perfil público', publicado_em: '2026-09-24' } }]
       })
     }, adminSession.cookie);
+    const protectedUsedModel = await call(`/modelos-avaliacao/${customModel.id}`, { method: 'DELETE' }, adminSession.cookie);
+    assert.equal(protectedUsedModel.response.status, 409);
     const firstCustomQueue = await json(`/lotes/${customLot.id}/pendentes/${first.id}`, {}, firstSession.cookie);
     const secondCustomQueue = await json(`/lotes/${customLot.id}/pendentes/${second.id}`, {}, secondSession.cookie);
     assert.deepEqual(firstCustomQueue.items[0].contexto, { autor: 'perfil público', publicado_em: '2026-09-24' });

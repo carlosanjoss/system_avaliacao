@@ -76,10 +76,19 @@ modelosRouter.post('/:id/duplicar', requireAdmin, (req, res) => {
   res.status(201).json(getModel(id));
 });
 
-modelosRouter.delete('/:id', requireAdmin, (req, res) => {
+modelosRouter.patch('/:id/arquivar', requireAdmin, (req, res) => {
   const id = positiveInteger(req.params.id);
   const model = getModel(id);
   if (model.sistema) throw new HttpError(409, 'O modelo padrão do sistema não pode ser arquivado.');
   db.prepare('UPDATE modelos_avaliacao SET ativo = 0 WHERE id = ?').run(id);
+  res.status(204).end();
+});
+
+modelosRouter.delete('/:id', requireAdmin, (req, res) => {
+  const id = positiveInteger(req.params.id);
+  const model = getModel(id);
+  if (model.sistema) throw new HttpError(409, 'O modelo padrão do sistema não pode ser excluído.');
+  if (model.usado) throw new HttpError(409, 'Este modelo já foi usado em um lote e não pode ser excluído. Arquive-o para preservar o histórico das avaliações.');
+  db.prepare('DELETE FROM modelos_avaliacao WHERE id = ?').run(id);
   res.status(204).end();
 });

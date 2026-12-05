@@ -38,7 +38,8 @@ export const api = {
     create: (data) => request('/modelos-avaliacao', { method: 'POST', body: JSON.stringify(data) }),
     update: (id, data) => request(`/modelos-avaliacao/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
     duplicate: (id, nome) => request(`/modelos-avaliacao/${id}/duplicar`, { method: 'POST', body: JSON.stringify({ nome }) }),
-    archive: (id) => request(`/modelos-avaliacao/${id}`, { method: 'DELETE' })
+    archive: (id) => request(`/modelos-avaliacao/${id}/arquivar`, { method: 'PATCH' }),
+    remove: (id) => request(`/modelos-avaliacao/${id}`, { method: 'DELETE' })
   },
   lotes: {
     list: () => request('/lotes'),

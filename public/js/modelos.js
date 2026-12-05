@@ -181,6 +181,18 @@ export async function renderModelos() {
         archive.addEventListener('click', async () => { if (!await confirmAction('Arquivar modelo?', 'Lotes existentes continuarão usando esta versão.', 'Arquivar')) return; await api.modelos.archive(model.id); toast('Modelo arquivado.'); await reload(); });
         actions.append(archive);
       }
+      if (!model.sistema && !model.usado) {
+        const remove = el('button', 'button-danger !px-3 !py-2', 'Excluir');
+        remove.addEventListener('click', async () => {
+          if (!await confirmAction('Excluir modelo permanentemente?', `“${model.nome}” e todas as suas perguntas serão apagados. Esta ação não pode ser desfeita.`, 'Excluir modelo')) return;
+          try {
+            await api.modelos.remove(model.id);
+            toast('Modelo excluído.');
+            await reload();
+          } catch (error) { toast(error.message, 'error'); }
+        });
+        actions.append(remove);
+      }
       card.append(actions);
       grid.append(card);
     });
