@@ -126,7 +126,7 @@ function modelEditor(existing, reload) {
     event.preventDefault();
     save.disabled = true;
     try {
-      const payload = { nome: name.input.value, descricao: description.input.value, campos };
+      const payload = { nome: name.input.value, descricao: description.input.value, campos: fields };
       if (existing) await api.modelos.update(existing.id, payload); else await api.modelos.create(payload);
       dialog.destroy();
       toast(existing?.usado ? 'Nova versão publicada.' : 'Modelo salvo.');
